@@ -88,21 +88,27 @@ window.__ModuleLoader__.load({
       anchor.remove()
       setTimeout(() => URL.revokeObjectURL(url), 30_000)
     }
-
     // ----------------------------------------------------------------- styles
 
     const CSS = `
 .dse{height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
 .dse *{box-sizing:border-box}
-.dse-head{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
+.dse-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
 .dse-title{font-weight:600;font-size:14px}
 .dse-count{color:var(--dsw-alias-label-tertiary);font-size:12px}
 .dse-sp{flex:1}
-.dse-body{flex:1;min-height:0;overflow:auto;padding:10px 20px 20px}
+.dse-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px}
+.dse-foot{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
 .dse-btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .dse-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .dse-btn:disabled{opacity:.45;cursor:default}
 .dse-btn.primary{background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-foreground,#fff)}
+.dse-btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+.dse-btn.ghost{border-color:transparent;color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary))}
+.dse-btn.icon{width:30px;padding:0;justify-content:center}
+.dse-search{width:100%;height:32px;padding:0 10px;margin:0 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
+.dse-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
+.dse-list{display:flex;flex-direction:column;gap:2px}
 .dse-row{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer}
 .dse-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dse-row.on{background:var(--dsw-alias-interactive-bg-active);border-color:var(--dsw-alias-border-l2)}
@@ -110,24 +116,30 @@ window.__ModuleLoader__.load({
 .dse-row-main{min-width:0;flex:1}
 .dse-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dse-row-meta{color:var(--dsw-alias-label-tertiary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dse-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0 0}
-.dse-empty{color:var(--dsw-alias-label-tertiary);padding:18px 2px}
+.dse-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;border:1px solid var(--dsw-alias-border-l2);font-size:10.5px;line-height:16px;color:var(--dsw-alias-label-tertiary);vertical-align:1px}
+.dse-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.dse-empty{color:var(--dsw-alias-label-tertiary);padding:22px 2px;text-align:center}
 .dse-note{padding:9px 11px;border-radius:9px;font-size:12.5px;margin:0 0 10px;border:1px solid var(--dsw-alias-border-l2)}
 .dse-note.bad{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .dse-note.good{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
 .dse-note.warn{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary))}
+.dse-note ul{margin:6px 0 0;padding-left:18px}
 .dse-path{font-family:var(--dsw-font-mono,monospace);font-size:11.5px;word-break:break-all;opacity:.85}
-.dse-sep{height:1px;background:var(--dsw-alias-border-l1);margin:12px 0}
-.dse-dest{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:11px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2)}
-.dse-dest-head{display:flex;align-items:center;gap:8px}
-.dse-dest-title{font-weight:600}
-.dse-dest input[type=text]{width:100%;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-family:var(--dsw-font-mono,monospace);font-size:12px}
-.dse-dest input[type=text]:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
-.dse-filters{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:11px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2)}
+.dse-fold{margin:14px 0 0;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);overflow:hidden}
+.dse-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.dse-fold-h:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dse-fold-t{font-weight:600}
+.dse-fold-v{color:var(--dsw-alias-label-tertiary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dse-caret{transition:transform .15s ease;color:var(--dsw-alias-label-tertiary)}
+.dse-caret[data-open="1"]{transform:rotate(90deg)}
+.dse-fold-b{padding:2px 12px 12px;display:flex;flex-direction:column;gap:10px}
+.dse-field{display:flex;flex-direction:column;gap:6px}
+.dse-label{font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.dse-input{width:100%;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-family:var(--dsw-font-mono,monospace);font-size:12px}
+.dse-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .dse-check{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
 .dse-check input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer;flex:0 0 auto}
 .dse-check input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
-.dse-check .dse-hint{margin-left:auto;text-align:right}
 .dse-presets{display:flex;gap:6px;flex-wrap:wrap}
 .dse-chip{height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .dse-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
@@ -153,6 +165,25 @@ window.__ModuleLoader__.load({
         h('path', { key: 'arrow', d: 'M8 10l4 4 4-4' }),
         h('path', { key: 'box', d: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2' }),
       ]))
+    }
+
+    function RefreshIcon() {
+      return h('svg', {
+        width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8,
+        strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+      }, [
+        h('path', { key: 'a', d: 'M20 11a8 8 0 1 0-2.6 6' }),
+        h('path', { key: 'b', d: 'M20 4v7h-7' }),
+      ])
+    }
+
+    function Caret() {
+      return h('svg', {
+        className: 'dse-caret', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 2,
+        strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+      }, h('path', { d: 'M9 6l6 6-6 6' }))
     }
 
     // --------------------------------------------------------------- menu row
@@ -206,10 +237,12 @@ window.__ModuleLoader__.load({
 
     function ExportPanel() {
       const [rows, setRows] = React.useState([])
+      const [unread, setUnread] = React.useState(0)
       const [loaded, setLoaded] = React.useState(false)
       const [error, setError] = React.useState(null)
       const [selected, setSelected] = React.useState([])
       const [page, setPage] = React.useState(0)
+      const [query, setQuery] = React.useState('')
       const [loading, setLoading] = React.useState(false)
       const [exporting, setExporting] = React.useState(null)
       const [result, setResult] = React.useState(null)
@@ -221,9 +254,9 @@ window.__ModuleLoader__.load({
       const [outDirMax, setOutDirMax] = React.useState(200)
       const [outDirNote, setOutDirNote] = React.useState(null)
       const [savingDir, setSavingDir] = React.useState(false)
+      const [settingsOpen, setSettingsOpen] = React.useState(false)
       // What to leave out of the archive. Component state, never stored: the
-      // panel opens with both off every time, so the default is a full export.
-      const [filterThink, setFilterThink] = React.useState(false)
+      // panel opens with it off every time, so the default is a full export.
       const [filterTool, setFilterTool] = React.useState(false)
 
       const load = React.useCallback(async (force) => {
@@ -238,6 +271,7 @@ window.__ModuleLoader__.load({
           const body = await response.json()
           const list = Array.isArray(body.sessions) ? body.sessions : []
           setRows(list)
+          setUnread(Number.isInteger(body.unread) ? body.unread : 0)
           setSelected((previous) => previous.filter((id) => list.some((row) => row.id === id)))
           return list
         } catch (failure) {
@@ -312,9 +346,15 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+      // A search narrows the list without touching the selection, so a person
+      // can pick across several searches and still export them together.
+      const needle = query.trim().toLowerCase()
+      const filtered = needle === ''
+        ? rows
+        : rows.filter((row) => rowTitle(row).toLowerCase().includes(needle) || String(row.id).toLowerCase().includes(needle))
+      const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
       const current = Math.min(page, pages - 1)
-      const visible = rows.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
+      const visible = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
       const pageIds = visible.map((row) => row.id)
       const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.includes(id))
 
@@ -380,13 +420,13 @@ window.__ModuleLoader__.load({
         try {
           // The folder rides along on the disk answer only: a browser download
           // never touches the phone's storage, so it needs no folder at all.
-          // The filters ride along on both: they change the archive's content,
+          // The filter rides along on both: it changes the archive's content,
           // not where it goes.
           const payload = download
-            ? { sessionIds: selected, filters: { think: filterThink, tool: filterTool } }
+            ? { sessionIds: selected, filters: { tool: filterTool } }
             : {
                 sessionIds: selected,
-                filters: { think: filterThink, tool: filterTool },
+                filters: { tool: filterTool },
                 ...(outDir.trim() !== '' ? { outDir: outDir.trim() } : {}),
               }
           const response = await fetch(`${API}/export${download ? '?download=1' : ''}`, {
@@ -420,9 +460,15 @@ window.__ModuleLoader__.load({
               bytes: body.bytes,
               path: body.path,
               sessions: body.sessions,
+              messages: body.messages,
+              images: body.images,
               dirWarning: typeof body.dirWarning === 'string' ? body.dirWarning : null,
               missing: Array.isArray(body.missingSessions) ? body.missingSessions.length : 0,
               empty: Array.isArray(body.emptySessions) ? body.emptySessions.length : 0,
+              unimportable: Array.isArray(body.unimportableSessions) ? body.unimportableSessions.length : 0,
+              failed: Array.isArray(body.failedSessions) ? body.failedSessions.length : 0,
+              droppedReplies: Number.isInteger(body.droppedReplies) ? body.droppedReplies : 0,
+              imagesMissing: Number.isInteger(body.imagesMissing) ? body.imagesMissing : 0,
             })
           }
         } catch (failure) {
@@ -434,183 +480,229 @@ window.__ModuleLoader__.load({
 
       const busy = exporting !== null
 
+      // Everything the last disk export wants to say that is not good news.
+      const resultWarnings = []
+      if (result && result.kind === 'disk') {
+        if (result.dirWarning) resultWarnings.push('填的导出位置不能用，已回退到默认位置（Download/DSH-Go）')
+        if (result.imagesMissing > 0) resultWarnings.push(`${result.imagesMissing} 张图片没有可读字节，只写了占位`)
+        if (result.missing > 0) resultWarnings.push(`${result.missing} 个所选会话已不存在，已跳过`)
+        if (result.empty > 0) resultWarnings.push(`${result.empty} 个所选会话没有任何消息，已跳过`)
+        if (result.unimportable > 0) resultWarnings.push(`${result.unimportable} 个所选会话里没有用户发言，导入会失败，已跳过`)
+        if (result.failed > 0) resultWarnings.push(`${result.failed} 个会话的日志读不出来，已跳过`)
+        if (result.droppedReplies > 0) resultWarnings.push(`${result.droppedReplies} 段回复前面没有用户发言，导入时会被丢掉，已跳过`)
+      }
+
       return h('div', { className: 'dse' }, [
         h('style', { key: 'css', dangerouslySetInnerHTML: { __html: CSS } }),
+
         h('div', { className: 'dse-head', key: 'head' }, [
           h('span', { className: 'dse-title', key: 'title' }, '会话导出'),
           h('span', { className: 'dse-count', key: 'count' },
             `${rows.length} 个会话${subagentCount > 0 ? `（${subagentCount} 个子代理）` : ''} · 已选 ${selected.length}`),
           h('span', { className: 'dse-sp', key: 'sp' }),
           h('button', {
-            key: 'refresh', type: 'button', className: 'dse-btn',
+            key: 'refresh', type: 'button', className: 'dse-btn icon ghost',
             disabled: loading || busy,
+            title: loading ? '正在读取…' : '重新读取会话列表与标题',
+            'aria-label': '刷新列表',
             onClick: () => { load(true) },
-          }, loading ? '正在读取…' : '刷新列表'),
+          }, h(RefreshIcon)),
         ]),
+
         h('div', { className: 'dse-body', key: 'body' }, [
           error ? h('div', { key: 'err', className: 'dse-note bad' }, error) : null,
+
           result && result.kind === 'download'
             ? h('div', { key: 'ok', className: 'dse-note good' },
                 `已导出 ${result.sessions} 个会话（${formatBytes(result.bytes)}），浏览器正在下载 ${result.name}`)
             : null,
+
           result && result.kind === 'disk'
             ? h('div', { key: 'okdisk', className: 'dse-note good' }, [
-                h('div', { key: 'line' }, `已写入本机：${result.sessions} 个会话 · ${formatBytes(result.bytes)}`),
+                h('div', { key: 'line' },
+                  `已写入本机：${result.sessions} 个会话 · ${result.messages ?? 0} 条消息 · ${formatBytes(result.bytes)}`),
                 h('div', { key: 'path', className: 'dse-path' }, String(result.path ?? '')),
-                result.dirWarning
-                  ? h('div', { key: 'warn' }, '填的导出位置不能用，已回退到默认位置（Download/DSH-Go）')
-                  : null,
-                result.missing > 0
-                  ? h('div', { key: 'miss' }, `${result.missing} 个所选会话已不存在，已跳过`)
-                  : null,
-                result.empty > 0
-                  ? h('div', { key: 'empty' }, `${result.empty} 个所选会话没有任何消息，已跳过`)
-                  : null,
               ])
             : null,
+
+          resultWarnings.length > 0
+            ? h('div', { key: 'warn', className: 'dse-note warn' }, [
+                h('div', { key: 'h' }, '这次导出有几点要说明：'),
+                h('ul', { key: 'l' }, resultWarnings.map((text, index) => h('li', { key: index }, text))),
+              ])
+            : null,
+
+          rows.length > 0
+            ? h('input', {
+                key: 'search', type: 'search', className: 'dse-search',
+                value: query,
+                placeholder: '搜索标题或 id',
+                spellCheck: false,
+                disabled: busy,
+                onChange: (event) => { setQuery(event.target.value); setPage(0) },
+              })
+            : null,
+
           !loaded && loading
             ? h('div', { key: 'loading', className: 'dse-empty' }, '正在读取会话…')
             : null,
           loaded && rows.length === 0 && !error
             ? h('div', { key: 'none', className: 'dse-empty' }, '没有找到会话。')
             : null,
-          ...visible.map((row) => h('label', {
+          loaded && rows.length > 0 && filtered.length === 0
+            ? h('div', { key: 'nomatch', className: 'dse-empty' }, `没有标题或 id 含「${query.trim()}」的会话。`)
+            : null,
+
+          h('div', { key: 'list', className: 'dse-list' }, visible.map((row) => h('label', {
             key: row.id,
             className: `dse-row${selected.includes(row.id) ? ' on' : ''}`,
           }, [
             h('input', {
               key: 'box', type: 'checkbox',
               checked: selected.includes(row.id),
+              disabled: busy,
               onChange: () => { toggle(row.id) },
             }),
             h('span', { key: 'main', className: 'dse-row-main' }, [
-              h('div', { key: 't', className: 'dse-row-title' }, rowTitle(row)),
+              h('div', { key: 't', className: 'dse-row-title' }, [
+                row.origin === 'subagent' ? h('span', { key: 'tag', className: 'dse-tag' }, '子代理') : null,
+                rowTitle(row),
+              ]),
               h('div', { key: 'm', className: 'dse-row-meta' }, rowMeta(row)),
             ]),
-          ])),
+          ]))),
+
           rows.length > 0
-            ? h('div', { key: 'sep', className: 'dse-sep' })
-            : null,
-          // What to export. Both start unchecked, and the state is never saved:
-          // the panel always opens ready to export everything.
-          h('div', { key: 'filters', className: 'dse-filters' }, [
-            h('div', { key: 'h', className: 'dse-dest-head' }, [
-              h('span', { key: 't', className: 'dse-dest-title' }, '导出内容'),
-            ]),
-            h('label', { key: 'think', className: 'dse-check' }, [
-              h('input', {
-                key: 'box', type: 'checkbox',
-                checked: filterThink,
-                disabled: busy,
-                onChange: () => { setFilterThink((on) => !on) },
-              }),
-              h('span', { key: 'txt' }, '过滤推理过程'),
-              h('span', { key: 'hint', className: 'dse-hint' }, '不导出 THINK 片段'),
-            ]),
-            h('label', { key: 'tool', className: 'dse-check' }, [
-              h('input', {
-                key: 'box', type: 'checkbox',
-                checked: filterTool,
-                disabled: busy,
-                onChange: () => { setFilterTool((on) => !on) },
-              }),
-              h('span', { key: 'txt' }, '过滤工具调用'),
-              h('span', { key: 'hint', className: 'dse-hint' }, '不导出 TOOL_SEARCH / TOOL_OPEN 以及 [tool] 文本'),
-            ]),
-            h('div', { key: 'note', className: 'dse-hint' },
-              filterThink || filterTool
-                ? `将跳过${[filterThink ? '推理过程' : null, filterTool ? '工具调用' : null].filter(Boolean).join('和')}。`
-                : '都没勾：导出全部内容。'),
-          ]),
-          presets.length > 0 || outDir !== ''
-            ? h('div', { key: 'dest', className: 'dse-dest' }, [
-                h('div', { key: 'h', className: 'dse-dest-head' }, [
-                  h('span', { key: 't', className: 'dse-dest-title' }, '保存位置'),
-                  h('span', { key: 'sp', className: 'dse-sp' }),
-                  h('span', { key: 'hint', className: 'dse-hint' },
-                    outDirDefault ? `默认 ${outDirDefault}` : ''),
-                ]),
-                h('input', {
-                  key: 'in', type: 'text',
-                  value: outDir,
-                  maxLength: outDirMax,
-                  spellCheck: false,
-                  placeholder: outDirDefault,
-                  disabled: busy || savingDir,
-                  onChange: (event) => { setOutDir(event.target.value); setOutDirNote(null) },
-                  onKeyDown: (event) => {
-                    if (event.key === 'Enter' && !busy && !savingDir) saveOutDir(outDir)
-                  },
-                }),
-                presets.length > 0
-                  ? h('div', { key: 'presets', className: 'dse-presets' },
-                      presets.map((preset) => h('button', {
-                        key: preset.value,
-                        type: 'button',
-                        className: `dse-chip${outDir === preset.value ? ' on' : ''}`,
-                        disabled: busy || savingDir,
-                        title: preset.value,
-                        onClick: () => { saveOutDir(preset.value) },
-                      }, preset.label)))
-                  : null,
-                h('div', { key: 'row', className: 'dse-foot' }, [
-                  h('button', {
-                    key: 'save', type: 'button', className: 'dse-btn',
-                    disabled: busy || savingDir || outDir.trim() === '',
-                    onClick: () => { saveOutDir(outDir) },
-                  }, savingDir ? '正在保存…' : '使用这个位置'),
-                  h('span', { key: 'hint2', className: 'dse-hint' },
-                    '只能写到 /sdcard 下面；「保存到手机」写进这里'),
-                ]),
-                outDirNote
-                  ? h('div', {
-                      key: 'note',
-                      className: `dse-note ${outDirNote.tone === 'bad' ? 'bad' : 'good'}`,
-                      style: { margin: 0 },
-                    }, outDirNote.text)
-                  : null,
-              ])
-            : null,
-          rows.length > 0
-            ? h('div', { key: 'foot', className: 'dse-foot' }, [
+            ? h('div', { key: 'bar', className: 'dse-bar' }, [
                 h('button', {
-                  key: 'page', type: 'button', className: 'dse-btn', disabled: busy,
+                  key: 'page', type: 'button', className: 'dse-btn ghost', disabled: busy,
                   onClick: togglePage,
                 }, allOnPage ? '取消本页' : '选中本页'),
                 h('button', {
-                  key: 'real', type: 'button', className: 'dse-btn', disabled: busy || rows.length === 0,
+                  key: 'real', type: 'button', className: 'dse-btn ghost', disabled: busy || rows.length === 0,
                   title: subagentCount > 0
                     ? `只选由人发起的对话，跳过 ${subagentCount} 个子代理会话`
                     : '只选由人发起的对话，跳过子代理会话',
                   onClick: () => { selectRealChats() },
                 }, hasOrigin ? `只选真实对话（${realCount}）` : '只选真实对话'),
                 h('button', {
-                  key: 'clear', type: 'button', className: 'dse-btn', disabled: busy || selected.length === 0,
+                  key: 'clear', type: 'button', className: 'dse-btn ghost', disabled: busy || selected.length === 0,
                   onClick: () => { setSelected([]); setResult(null) },
                 }, '清空选择'),
+                h('span', { key: 'sp', className: 'dse-sp' }),
                 pages > 1 ? h('button', {
-                  key: 'prev', type: 'button', className: 'dse-btn', disabled: busy || current === 0,
+                  key: 'prev', type: 'button', className: 'dse-btn icon ghost', disabled: busy || current === 0,
+                  'aria-label': '上一页',
                   onClick: () => { setPage(Math.max(0, current - 1)) },
-                }, '上一页') : null,
-                pages > 1 ? h('span', { key: 'pageno', className: 'dse-count' }, `第 ${current + 1} / ${pages} 页`) : null,
+                }, '‹') : null,
+                pages > 1 ? h('span', { key: 'pageno', className: 'dse-count' }, `${current + 1} / ${pages}`) : null,
                 pages > 1 ? h('button', {
-                  key: 'next', type: 'button', className: 'dse-btn', disabled: busy || current >= pages - 1,
+                  key: 'next', type: 'button', className: 'dse-btn icon ghost', disabled: busy || current >= pages - 1,
+                  'aria-label': '下一页',
                   onClick: () => { setPage(Math.min(pages - 1, current + 1)) },
-                }, '下一页') : null,
-                h('span', { key: 'sp2', className: 'dse-sp' }),
-                h('button', {
-                  key: 'disk', type: 'button', className: 'dse-btn',
-                  disabled: busy || selected.length === 0,
-                  title: `写到手机 ${outDir || outDirDefault || 'Download/DSH-Go'}，和原生面板同一个位置`,
-                  onClick: () => { exportWith({ download: false }) },
-                }, exporting === 'disk' ? '正在写入…' : '保存到手机'),
-                h('button', {
-                  key: 'dl', type: 'button', className: 'dse-btn primary',
-                  disabled: busy || selected.length === 0,
-                  onClick: () => { exportWith({ download: true }) },
-                }, exporting === 'download' ? '正在打包…' : '导出并下载'),
+                }, '›') : null,
               ])
             : null,
+
+          unread > 0
+            ? h('div', { key: 'unread', className: 'dse-hint', style: { marginTop: '10px' } },
+                `还有 ${unread} 个会话没读到标题，点右上角的刷新补齐。`)
+            : null,
+
+          // Settings live in one folded card: they are set once and forgotten,
+          // and leaving them open pushed the session list off the screen.
+          h('div', { key: 'fold', className: 'dse-fold' }, [
+            h('button', {
+              key: 'h', type: 'button', className: 'dse-fold-h',
+              'aria-expanded': settingsOpen ? 'true' : 'false',
+              onClick: () => { setSettingsOpen((open) => !open) },
+            }, [
+              h('span', { key: 'c', 'data-open': settingsOpen ? '1' : '0' }, h(Caret)),
+              h('span', { key: 't', className: 'dse-fold-t' }, '导出设置'),
+              h('span', { key: 'v', className: 'dse-fold-v' },
+                `${outDir || outDirDefault || 'Download/DSH-Go'}${filterTool ? ' · 不要工具调用' : ''}`),
+            ]),
+            settingsOpen
+              ? h('div', { key: 'b', className: 'dse-fold-b' }, [
+                  presets.length > 0 || outDir !== ''
+                    ? h('div', { key: 'dest', className: 'dse-field' }, [
+                        h('div', { key: 'l', className: 'dse-label' },
+                          `保存到手机时写到哪里（只能 /sdcard 下面）${outDirDefault ? ` · 默认 ${outDirDefault}` : ''}`),
+                        h('input', {
+                          key: 'in', type: 'text', className: 'dse-input',
+                          value: outDir,
+                          maxLength: outDirMax,
+                          spellCheck: false,
+                          placeholder: outDirDefault,
+                          disabled: busy || savingDir,
+                          onChange: (event) => { setOutDir(event.target.value); setOutDirNote(null) },
+                          onKeyDown: (event) => {
+                            if (event.key === 'Enter' && !busy && !savingDir) saveOutDir(outDir)
+                          },
+                        }),
+                        presets.length > 0
+                          ? h('div', { key: 'presets', className: 'dse-presets' },
+                              presets.map((preset) => h('button', {
+                                key: preset.value,
+                                type: 'button',
+                                className: `dse-chip${outDir === preset.value ? ' on' : ''}`,
+                                disabled: busy || savingDir,
+                                title: preset.value,
+                                onClick: () => { saveOutDir(preset.value) },
+                              }, preset.label)))
+                          : null,
+                        h('div', { key: 'row', className: 'dse-bar', style: { margin: 0 } }, [
+                          h('button', {
+                            key: 'save', type: 'button', className: 'dse-btn',
+                            disabled: busy || savingDir || outDir.trim() === '',
+                            onClick: () => { saveOutDir(outDir) },
+                          }, savingDir ? '正在保存…' : '使用这个位置'),
+                        ]),
+                        outDirNote
+                          ? h('div', {
+                              key: 'note',
+                              className: `dse-note ${outDirNote.tone === 'bad' ? 'bad' : 'good'}`,
+                              style: { margin: 0 },
+                            }, outDirNote.text)
+                          : null,
+                      ])
+                    : null,
+                  h('div', { key: 'content', className: 'dse-field' }, [
+                    h('div', { key: 'l', className: 'dse-label' }, '导出内容'),
+                    h('label', { key: 'tool', className: 'dse-check' }, [
+                      h('input', {
+                        key: 'box', type: 'checkbox',
+                        checked: filterTool,
+                        disabled: busy,
+                        onChange: () => { setFilterTool((on) => !on) },
+                      }),
+                      h('span', { key: 'txt' }, '不要工具调用'),
+                    ]),
+                    h('div', { key: 'hint', className: 'dse-hint' },
+                      filterTool
+                        ? '已勾选：导出的对话里不会有 TOOL_SEARCH / TOOL_OPEN 以及 [tool] 文本。'
+                        : '没勾：导出全部内容。'),
+                  ]),
+                ])
+              : null,
+          ]),
+        ]),
+
+        h('div', { className: 'dse-foot', key: 'foot' }, [
+          h('span', { key: 'count', className: 'dse-count' },
+            selected.length === 0 ? '先勾选要导出的会话' : `已选 ${selected.length} 个会话`),
+          h('span', { key: 'sp', className: 'dse-sp' }),
+          h('button', {
+            key: 'disk', type: 'button', className: 'dse-btn',
+            disabled: busy || selected.length === 0,
+            title: `写到手机 ${outDir || outDirDefault || 'Download/DSH-Go'}，和原生面板同一个位置`,
+            onClick: () => { exportWith({ download: false }) },
+          }, exporting === 'disk' ? '正在写入…' : '保存到手机'),
+          h('button', {
+            key: 'dl', type: 'button', className: 'dse-btn primary',
+            disabled: busy || selected.length === 0,
+            onClick: () => { exportWith({ download: true }) },
+          }, exporting === 'download' ? '正在打包…' : '导出并下载'),
         ]),
       ])
     }

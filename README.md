@@ -13,21 +13,23 @@ matches what DeepSeek's importer expects.
 
 ## Features
 
-- **Native panel in the dsh-go phone app** — check sessions, tap export, the ZIP
-  lands on shared storage.
-- **Web UI in the DSH web client** — a row under the sidebar's **More** menu; download the ZIP in the
-  browser or save it to the phone.
+- **Native panel in the dsh-go phone app** — two tabs: pick sessions, then
+  export. The ZIP lands on shared storage.
+- **Web UI in the DSH web client** — a row under the sidebar's **More** menu;
+  search the list, download the ZIP in the browser or save it to the phone.
 - **"Real chats only"** — one tap to select only sessions a human started,
   skipping subagent sessions.
 - **Configurable export folder** — one preset button (Download/DSH-Go)
   plus free-text entry; the folder is created with `mkdir -p` if missing.
-- **Content filters** — two checkboxes, both off by default: skip reasoning
-  (`THINK`) and skip tool calls (the official `TOOL_SEARCH` / `TOOL_OPEN`
-  fragments plus the `[tool] …` text they degrade to). The choice is not
-  remembered, so the panel always opens ready to export everything.
+- **Content filter** — one checkbox, off by default: skip tool calls (the
+  official `TOOL_SEARCH` / `TOOL_OPEN` fragments plus the `[tool] …` text they
+  degrade to). The choice is not remembered, so the panel always opens ready to
+  export everything.
 - **Path validation** — only `/sdcard/` is writable, `..` is refused, symlink
   escapes are refused.
 - **Official DeepSeek v3 layout**, verified against a real DeepSeek export.
+- **One bad session never costs the whole export** — a log that cannot be read
+  is reported and skipped, and so is one the importer would reject.
 
 ## Install
 
@@ -47,13 +49,13 @@ Changes under `client.js` (the web UI) also need a restart to take effect.
 ### Phone (dsh-go native panel)
 
 1. Open the **Features** page and pick **Session Export** (会话导出).
-2. The session list appears with message counts. Use **Select page**,
+2. The **Sessions** tab lists sessions with message counts. Use **Select page**,
    **Real chats only**, **Clear**, or check rows individually. Paging controls
    appear when there is more than one page.
-3. Optionally change the output folder — preset buttons or type a path under
-   `/sdcard`.
-4. Tap **Export**. The result line shows session/message/image counts and the
-   absolute path of the written ZIP.
+3. The **Settings** tab holds the output folder — preset button or a path under
+   `/sdcard` — and the one content filter.
+4. Tap **Export selected**. The result card shows session/message counts, the
+   absolute path of the written ZIP, and anything that was skipped and why.
 
 The default folder is `/sdcard/Download/DSH-Go`, which is where the app keeps
 its other exported artifacts.
@@ -61,12 +63,16 @@ its other exported artifacts.
 ### Web (DSH web client)
 
 1. Open the DSH web client; the **会话导出** entry is under the sidebar's **More** menu.
-2. Check the sessions you want.
+2. Check the sessions you want. The search box narrows the list without
+   touching the selection, so you can pick across several searches.
 3. Choose a delivery mode:
    - **Export and download** — the browser receives the ZIP directly; nothing
      is written to disk.
    - **Save to phone** — the ZIP is written to the configured folder on the
      host and the resulting path is shown.
+
+The output folder and the content filter live in the folded **导出设置** card at
+the bottom, so they do not push the session list off the screen.
 
 `"Real chats only"` filters on `header.origin !== 'subagent'`. If the host does
 not expose `origin` at all, the button degrades to selecting everything and says
@@ -79,8 +85,8 @@ service is unavailable they answer `503` instead of letting the request through.
 
 | Route | Purpose |
 | --- | --- |
-| `GET /deepseek-export/api/sessions` | List sessions (id, title, message count, timestamps, origin). `?refresh=1` re-reads titles. |
-| `POST /deepseek-export/api/export` | `{"sessionIds": [...], "filters"?: {"think"?: bool, "tool"?: bool}}`, 1–64 ids. Without flags: write to disk and return JSON. With `?download=1` or `Accept: application/zip`: stream the ZIP, write nothing. `filters` is optional and each field defaults to `false` (export everything); a non-boolean field is refused with `400 invalid-filters`. |
+| `GET /deepseek-export/api/sessions` | List sessions (id, title, message count, timestamps, origin). `?refresh=1` re-reads titles — and reads every session, not just the newest 80. The answer also carries `unread`, how many rows still have no title. |
+| `POST /deepseek-export/api/export` | `{"sessionIds": [...], "filters"?: {"tool"?: bool}}`, 1–64 ids. Without flags: write to disk and return JSON. With `?download=1` or `Accept: application/zip`: stream the ZIP, write nothing. `filters` is optional and defaults to `false` (export everything); a non-boolean field is refused with `400 invalid-filters`. |
 | `GET /deepseek-export/api/prefs` | Read the remembered output folder. |
 
 ## Output format
@@ -123,18 +129,38 @@ Message and fragment rules, all taken from the source in `lib/export-core.js`:
 - Fragments: `REQUEST` (user text), `RESPONSE` (assistant text), `THINK`
   (reasoning, with `elapsed_secs`), and `FILE` (attachments:
   `{id, file_name, file_size, is_image, export_path}`).
-- Only turns whose `source.kind` is a human kind count as user speech;
-  assistant messages of one turn are merged into a single reply.
+- Only turns whose `source.kind` is a human kind count as user speech; an
+  assistant message whose `source.kind` is not the model's own voice (a
+  delegated agent's output) is left out. Assistant messages of one turn are
+  merged into a single reply, however many tool steps DSH stamped on them.
+- Two human turns back to back become one USER message; a turn nobody answered
+  gets a short placeholder reply. Both are forced by the importer, which
+  reports `DEEPSEEK_EXPORT_NO_REPLY` for a USER that is not immediately
+  followed by an ASSISTANT.
+- A USER message with nothing renderable in it is still written, with an empty
+  fragment list: dropping it would orphan the reply after it and lose that
+  reply silently.
 - Image bytes are read from the attachment store and staged under
   `chat_sessions/{id}_files/`. An image whose bytes cannot be read keeps its
   `FILE` fragment but carries `export_path: null`, and is reported as
-  `imagesMissing` in the result.
+  `imagesMissing` in the result. `images` counts distinct archive entries, so
+  one screenshot sent twice counts once.
 - Non-image files are described only, never embedded — DeepSeek's importer
   restores only images it recognises.
 - The ZIP is stored, not deflated, so its size is roughly the sum of its parts.
 
 The export result reports `sessions`, `messages`, `images`, `imagesMissing`,
-`bytes`, and either the written `path` or the delivered archive.
+`bytes`, and either the written `path` or the delivered archive. It also lists
+what was left out and why, so a smaller-than-expected archive is never a
+mystery:
+
+| Field | Meaning |
+| --- | --- |
+| `missingSessions` | selected ids that no longer exist |
+| `emptySessions` | sessions with no messages at all |
+| `unimportableSessions` | sessions with no user message — the importer rejects these |
+| `failedSessions` | `[{ id, reason }]` — a log that could not be read |
+| `droppedReplies` | assistant text with no user turn in front of it |
 
 ## Path safety
 
@@ -185,15 +211,18 @@ DeepSeek 网页版或其它应用。
 
 ### 功能
 
-- **dsh-go 手机原生面板**：勾选会话 → 导出 → 直接写到手机存储
-- **Harness 网页端**：侧栏「更多」菜单里的「会话导出」，可下载到浏览器或存到手机
+- **dsh-go 手机原生面板**：两个分页 ——「选择会话」勾选、「导出设置」改位置，
+  底部一键导出
+- **Harness 网页端**：侧栏「更多」菜单里的「会话导出」，带搜索框、可下载到浏览器
+  或存到手机；位置与过滤收在底部折叠的「导出设置」里
 - **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话
 - **导出位置可选**：预设按钮（Download/DSH-Go）+ 手动输入，
   目录不存在时自动 `mkdir -p`
-- **内容过滤**：两个勾选框，默认都不勾 —— 「过滤推理过程」跳过 `THINK`
-  片段，「过滤工具调用」跳过 `TOOL_SEARCH` / `TOOL_OPEN` 以及它们降级成的
-  `[tool] …` 文本。选择不记忆，每次打开都是全导出
+- **内容过滤**：一个勾选框，默认不勾 —— 「不要工具调用」跳过 `TOOL_SEARCH` /
+  `TOOL_OPEN` 以及它们降级成的 `[tool] …` 文本。选择不记忆，每次打开都是全导出
 - **路径安全**：只允许 `/sdcard/` 下、拒绝 `..`、拒绝符号链接逃逸
+- **一个坏会话不会毁掉整次导出**：日志读不出来的会话会被报告并跳过，
+  导入器会拒收的会话也一样
 
 ### 安装
 
@@ -206,8 +235,9 @@ dsh plugin --profile web add /root/.dsh/dsh-go/plugins/dsh-deepseek-exporter
 
 ### 用法
 
-- 手机：打开 App 的「功能」页 → 「会话导出」→ 勾选会话 →
-  （可改目录）→ 导出。默认写到 `/sdcard/Download/DSH-Go`。
+- 手机：打开 App 的「功能」页 → 「会话导出」→「选择会话」页勾选 →
+  「导出设置」页可改目录 → 底部「导出选中」。默认写到
+  `/sdcard/Download/DSH-Go`。
 - 网页端：侧栏「更多」→「会话导出」→ 勾选 → 「导出并下载」或「保存到手机」。
   前者不写盘，后者写盘并返回路径。
 
@@ -228,9 +258,16 @@ chat_sessions/{id}_files/...       图片附件
 
 - 会话标题取 `session/title` 事件，没有就取第一条用户发言前 48 字；都没有时
   显示「未命名」加 id 尾号。
-- 消息数按导出器实际会写出的条数计算，和 ZIP 里的一致（不是原始事件数）。
+- 消息数按导出器实际会写出的条数计算，和 ZIP 里的一致（不是原始事件数）：
+  一轮回答只算一条助手消息，连续两条用户发言合并成一条。
+- 首屏只读最新的 80 个会话日志来取标题和消息数（4 个并发），其余行显示
+  「尚未读取」；点「刷新列表」会把全部会话补齐。
+- 单个日志读取超过 15 秒按「读不出」处理，不会卡住整张列表。
 - ZIP 用 store（不压缩），体积接近原始内容之和。
 - 非图片文件只描述、不嵌入：官方导入器只还原它认得的图片。
+- 工具调用映射成官方 `TOOL_SEARCH` / `TOOL_OPEN` 后，导入的会话里会多出
+  `web_search` / `web_fetch` 工具调用；目标部署没注册这两个工具时，恢复会话
+  后的首个请求可能失败 —— 这时勾上「不要工具调用」重新导出即可。
 
 ### 许可
 
