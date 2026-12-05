@@ -44,6 +44,31 @@ automatically.
 
 Changes under `client.js` (the web UI) also need a restart to take effect.
 
+### Installing without reaching GitHub
+
+If the plugin manager reports **"连接 GitHub 超时"** / "connection timed out",
+`github.com` is unreachable from your network. The plugin manager checks
+connectivity with `git ls-remote` before it installs anything, so it fails
+before any code is fetched. Use one of these instead — none of them touch
+`github.com` directly:
+
+1. **Prebuilt tarball, through a mirror.** In the app's *添加插件* dialog pick
+   *其他方式* and paste a mirror URL of the release asset:
+   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.2.0/dsh-deepseek-exporter-0.2.0.tgz`
+   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.2.0/dsh-deepseek-exporter-0.2.0.tgz`
+
+   Download the file first and install it from local storage if the dialog only
+   accepts a path.
+2. **npm package name.** Once the package is published, paste
+   `dsh-deepseek-exporter` — DSH falls back to the `registry.npmmirror.com`
+   mirror automatically when the official registry is unreachable.
+3. **Local directory.** Copy the repository onto the host and install it by
+   path: `dsh plugin --profile web add /path/to/dsh-deepseek-exporter`.
+
+Note that a tarball install pins the version: to move to a newer release,
+install the new tarball rather than tapping *更新*. A package-name install can
+be updated in place.
+
 ## Usage
 
 ### Phone (dsh-go native panel)
