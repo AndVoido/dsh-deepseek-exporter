@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
    shrink and cap their own height, so they scroll internally instead of
    pushing the list — or the action bar — out of the dialog. */
 .dse-top{flex:0 1 auto;min-height:0;max-height:38%;overflow:auto;padding:10px 14px 0}
-.dse-listwrap{flex:1 1 0;min-height:0;overflow:auto;padding:6px 14px}
+.dse-listwrap{flex:1 1 0;min-height:72px;overflow:auto;padding:6px 14px}
 .dse-bottom{flex:0 1 auto;min-height:0;max-height:56%;overflow:auto;padding:8px 14px 10px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dse-foot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
 .dse-foot .dse-count{white-space:nowrap}
