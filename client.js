@@ -1,9 +1,9 @@
 /**
  * dsh-deepseek-exporter — web client half.
  *
- * One sidebar panel ("会话导出") that lists stored sessions, takes a
- * multi-selection across pages, and exports the picked ones as one DeepSeek
- * official-format v3 ZIP.
+ * One panel ("会话导出") in the Settings dialog that lists stored sessions,
+ * takes a multi-selection across pages, and exports the picked ones as one
+ * DeepSeek official-format v3 ZIP.
  *
  * Delivery, two answers from the same Host route:
  *   - browser download: POST /deepseek-export/api/export?download=1 → application/zip
@@ -19,16 +19,6 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-
-    // The 「更多」 menu row should look like the shell's own menu rows, so borrow
-    // the host primitives when this page exposes them and fall back to a plain
-    // button when it does not (the panel itself stays dependency-free).
-    let primitives = null
-    try {
-      primitives = require('@deepseek-ai/dsh-client-ui-primitives')
-    } catch (failure) {
-      primitives = null
-    }
 
     const API = '/deepseek-export/api'
     const PANEL_ID = 'deepseek-export'
@@ -91,7 +81,7 @@ window.__ModuleLoader__.load({
     // ----------------------------------------------------------------- styles
 
     const CSS = `
-.dse{height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
+.dse{height:100%;min-height:360px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
 .dse *{box-sizing:border-box}
 .dse-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
 .dse-title{font-weight:600;font-size:14px}
@@ -150,23 +140,6 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------------- icon
 
-    function PanelIcon(props) {
-      const size = props?.size || 18
-      const active = props?.active === true
-      return h('span', {
-        style: { display: 'inline-flex', color: active ? 'var(--dsw-alias-brand-primary)' : 'currentColor' },
-      }, h('svg', {
-        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
-        stroke: 'currentColor', strokeWidth: 1.6,
-        strokeLinecap: 'round', strokeLinejoin: 'round',
-        'aria-hidden': 'true',
-      }, [
-        h('path', { key: 'tray', d: 'M12 3v11' }),
-        h('path', { key: 'arrow', d: 'M8 10l4 4 4-4' }),
-        h('path', { key: 'box', d: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2' }),
-      ]))
-    }
-
     function RefreshIcon() {
       return h('svg', {
         width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none',
@@ -184,53 +157,6 @@ window.__ModuleLoader__.load({
         stroke: 'currentColor', strokeWidth: 2,
         strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
       }, h('path', { d: 'M9 6l6 6-6 6' }))
-    }
-
-    // --------------------------------------------------------------- menu row
-
-    /**
-     * The 「更多」 menu entry. The sidebar hands every `sidebar.panellist.actions`
-     * row `{ entries, onOpen, onPinnedChange, onDismiss }`, but its `onOpen` only
-     * resolves ids that are present in `sidebar.panellist` — and this panel left
-     * that flat list on purpose. So the row carries its own `openPanel` (a
-     * `layout.selectPanel` call) and closes the menu afterwards.
-     */
-    function MenuRow(props) {
-      const onSelect = () => {
-        props?.openPanel?.()
-        props?.onDismiss?.()
-      }
-      const icon = h('span', {
-        style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
-        'aria-hidden': 'true',
-      }, h(PanelIcon, { size: 16 }))
-
-      const MenuItemButton = primitives?.MenuItemButton
-      if (typeof MenuItemButton === 'function') {
-        return h(MenuItemButton, {
-          icon: renderMenuIcon(icon),
-          onSelect,
-        }, MENU_LABEL)
-      }
-
-      // Fallback for a page without the primitives seed: a plain menu row keeps
-      // the entry usable (the panel's own stylesheet is not injected out here).
-      return h('button', {
-        type: 'button', role: 'menuitem',
-        style: {
-          display: 'flex', alignItems: 'center', gap: '8px', width: '100%',
-          padding: '8px 10px', border: '0', borderRadius: '6px', background: 'transparent',
-          color: 'var(--dsw-alias-label-primary)', font: 'inherit', fontSize: '14px',
-          textAlign: 'left', cursor: 'pointer',
-        },
-        onClick: onSelect,
-      }, [icon, h('span', { key: 'label' }, MENU_LABEL)])
-    }
-
-    /** Prefer the shell's own download glyph; keep the plugin's tray icon as fallback. */
-    function renderMenuIcon(fallback) {
-      const Download = primitives?.IconDownloadOutlineRegular
-      return typeof Download === 'function' ? h(Download, { size: 16 }) : fallback
     }
 
     // ------------------------------------------------------------------ panel
@@ -255,9 +181,10 @@ window.__ModuleLoader__.load({
       const [outDirNote, setOutDirNote] = React.useState(null)
       const [savingDir, setSavingDir] = React.useState(false)
       const [settingsOpen, setSettingsOpen] = React.useState(false)
-      // What to leave out of the archive. Component state, never stored: the
-      // panel opens with it off every time, so the default is a full export.
+      // What to leave out. Component state, never stored: the panel opens with
+      // both off every time, so the default is a full export of what is listed.
       const [filterTool, setFilterTool] = React.useState(false)
+      const [filterSubagent, setFilterSubagent] = React.useState(false)
 
       const load = React.useCallback(async (force) => {
         setLoading(true)
@@ -346,12 +273,30 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // 「过滤子代理」 hides those rows from the list, so a row that is no longer
+      // listed must not stay selected — otherwise it would still be exported
+      // while the list says it is not there.
+      React.useEffect(() => {
+        if (!filterSubagent) return
+        const hidden = new Set(rows.filter((row) => row.origin === 'subagent').map((row) => row.id))
+        if (hidden.size === 0) return
+        setSelected((previous) => {
+          const next = previous.filter((id) => !hidden.has(id))
+          return next.length === previous.length ? previous : next
+        })
+      }, [filterSubagent, rows])
+
+      // What the list shows: every row the Host reported, minus the subagent
+      // ones while 「过滤子代理」 is ticked. `rows` keeps the full set, so
+      // unticking brings them back without another round trip.
+      const listed = filterSubagent ? rows.filter((row) => row.origin !== 'subagent') : rows
+
       // A search narrows the list without touching the selection, so a person
       // can pick across several searches and still export them together.
       const needle = query.trim().toLowerCase()
       const filtered = needle === ''
-        ? rows
-        : rows.filter((row) => rowTitle(row).toLowerCase().includes(needle) || String(row.id).toLowerCase().includes(needle))
+        ? listed
+        : listed.filter((row) => rowTitle(row).toLowerCase().includes(needle) || String(row.id).toLowerCase().includes(needle))
       const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
       const current = Math.min(page, pages - 1)
       const visible = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
@@ -498,7 +443,9 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dse-head', key: 'head' }, [
           h('span', { className: 'dse-title', key: 'title' }, '会话导出'),
           h('span', { className: 'dse-count', key: 'count' },
-            `${rows.length} 个会话${subagentCount > 0 ? `（${subagentCount} 个子代理）` : ''} · 已选 ${selected.length}`),
+            `${listed.length} 个会话${subagentCount > 0
+              ? (filterSubagent ? `（已隐藏 ${subagentCount} 个子代理）` : `（${subagentCount} 个子代理）`)
+              : ''} · 已选 ${selected.length}`),
           h('span', { className: 'dse-sp', key: 'sp' }),
           h('button', {
             key: 'refresh', type: 'button', className: 'dse-btn icon ghost',
@@ -532,7 +479,7 @@ window.__ModuleLoader__.load({
               ])
             : null,
 
-          rows.length > 0
+          listed.length > 0
             ? h('input', {
                 key: 'search', type: 'search', className: 'dse-search',
                 value: query,
@@ -549,7 +496,11 @@ window.__ModuleLoader__.load({
           loaded && rows.length === 0 && !error
             ? h('div', { key: 'none', className: 'dse-empty' }, '没有找到会话。')
             : null,
-          loaded && rows.length > 0 && filtered.length === 0
+          loaded && rows.length > 0 && listed.length === 0
+            ? h('div', { key: 'allhidden', className: 'dse-empty' },
+                `这里只有 ${subagentCount} 个子代理会话，已被「过滤子代理」隐藏。`)
+            : null,
+          loaded && listed.length > 0 && filtered.length === 0
             ? h('div', { key: 'nomatch', className: 'dse-empty' }, `没有标题或 id 含「${query.trim()}」的会话。`)
             : null,
 
@@ -572,14 +523,14 @@ window.__ModuleLoader__.load({
             ]),
           ]))),
 
-          rows.length > 0
+          listed.length > 0
             ? h('div', { key: 'bar', className: 'dse-bar' }, [
                 h('button', {
                   key: 'page', type: 'button', className: 'dse-btn ghost', disabled: busy,
                   onClick: togglePage,
                 }, allOnPage ? '取消本页' : '选中本页'),
                 h('button', {
-                  key: 'real', type: 'button', className: 'dse-btn ghost', disabled: busy || rows.length === 0,
+                  key: 'real', type: 'button', className: 'dse-btn ghost', disabled: busy || listed.length === 0,
                   title: subagentCount > 0
                     ? `只选由人发起的对话，跳过 ${subagentCount} 个子代理会话`
                     : '只选由人发起的对话，跳过子代理会话',
@@ -620,7 +571,7 @@ window.__ModuleLoader__.load({
               h('span', { key: 'c', 'data-open': settingsOpen ? '1' : '0' }, h(Caret)),
               h('span', { key: 't', className: 'dse-fold-t' }, '导出设置'),
               h('span', { key: 'v', className: 'dse-fold-v' },
-                `${outDir || outDirDefault || 'Download/DSH-Go'}${filterTool ? ' · 不要工具调用' : ''}`),
+                `${outDir || outDirDefault || 'Download/DSH-Go'}${filterTool ? ' · 过滤调用工具' : ''}${filterSubagent ? ' · 过滤子代理' : ''}`),
             ]),
             settingsOpen
               ? h('div', { key: 'b', className: 'dse-fold-b' }, [
@@ -676,12 +627,25 @@ window.__ModuleLoader__.load({
                         disabled: busy,
                         onChange: () => { setFilterTool((on) => !on) },
                       }),
-                      h('span', { key: 'txt' }, '不要工具调用'),
+                      h('span', { key: 'txt' }, '过滤调用工具'),
                     ]),
                     h('div', { key: 'hint', className: 'dse-hint' },
                       filterTool
                         ? '已勾选：导出的对话里不会有 TOOL_SEARCH / TOOL_OPEN 以及 [tool] 文本。'
-                        : '没勾：导出全部内容。'),
+                        : '没勾：工具调用会一起导出。'),
+                    h('label', { key: 'sub', className: 'dse-check', style: { marginTop: '8px' } }, [
+                      h('input', {
+                        key: 'box', type: 'checkbox',
+                        checked: filterSubagent,
+                        disabled: busy,
+                        onChange: () => { setFilterSubagent((on) => !on) },
+                      }),
+                      h('span', { key: 'txt' }, '过滤子代理'),
+                    ]),
+                    h('div', { key: 'hint2', className: 'dse-hint' },
+                      filterSubagent
+                        ? `已勾选：列表里不再出现子代理会话（当前隐藏 ${subagentCount} 个）。`
+                        : '没勾：子代理会话也列出来。'),
                   ]),
                 ])
               : null,
@@ -710,25 +674,27 @@ window.__ModuleLoader__.load({
     // --------------------------------------------------------------- register
 
     return {
-      inject: ['slots', 'layout'],
+      inject: ['slots'],
       apply(ctx) {
-        // 「更多」 menu row: the flat sidebar row moved into the sidebar's More
-        // menu, so `sidebar.panellist` gets no entry of its own. `main` must stay
-        // registered — layout.selectPanel() refuses a panel with no main half.
-        const openPanel = () => {
-          ctx.layout.selectPanel(PANEL_ID)
-        }
-        ctx.slots.inject('sidebar.panellist.actions', () => ctx.slots.register({
-          name: 'sidebar.panellist.actions',
+        // The panel lives in the Settings dialog as its own section, next to the
+        // shell's own settings — it is a place to go once and leave, not
+        // something that belongs on the session rail or in its 「更多」 menu.
+        const options = {
+          name: 'settings.section',
           id: PANEL_ID,
-          order: 30,
+          order: 60,
           label: MENU_LABEL,
-          inject: () => ({ openPanel }),
-        }, MenuRow))
-        ctx.slots.inject('main', () => ctx.slots.register({
-          name: 'main',
-          key: PANEL_ID,
-        }, ExportPanel))
+        }
+        const register = () => ctx.slots.register(options, ExportPanel)
+        try {
+          // Direct first: the settings shell is normally already declared, and
+          // this fails loudly if it is not.
+          register()
+        } catch {
+          // Declared later (or not at all): wait for the declaration instead of
+          // dropping the panel on the floor.
+          ctx.slots.inject('settings.section', register)
+        }
       },
     }
   },

@@ -15,16 +15,21 @@ matches what DeepSeek's importer expects.
 
 - **Native panel in the dsh-go phone app** — two tabs: pick sessions, then
   export. The ZIP lands on shared storage.
-- **Web UI in the DSH web client** — a row under the sidebar's **More** menu;
-  search the list, download the ZIP in the browser or save it to the phone.
+- **Web UI in the DSH web client** — its own section in the **Settings**
+  dialog; search the list, download the ZIP in the browser or save it to the
+  phone.
 - **"Real chats only"** — one tap to select only sessions a human started,
   skipping subagent sessions.
 - **Configurable export folder** — one preset button (Download/DSH-Go)
   plus free-text entry; the folder is created with `mkdir -p` if missing.
-- **Content filter** — one checkbox, off by default: skip tool calls (the
-  official `TOOL_SEARCH` / `TOOL_OPEN` fragments plus the `[tool] …` text they
-  degrade to). The choice is not remembered, so the panel always opens ready to
-  export everything.
+- **Two content ticks, both off by default** — **过滤调用工具** leaves tool calls
+  out of the archive (the official `TOOL_SEARCH` / `TOOL_OPEN` fragments plus
+  the `[tool] …` text they degrade to), and **过滤子代理** keeps subagent
+  sessions out of the list. Neither is remembered: leaving the panel and coming
+  back asks for them again, so an export is always what is on screen.
+- **A refresh that answers at once** — the panel never waits for the session
+  store inside a button press; the list fills in while it reads, and only logs
+  that actually changed are opened again.
 - **Path validation** — only `/sdcard/` is writable, `..` is refused, symlink
   escapes are refused.
 - **Official DeepSeek v3 layout**, verified against a real DeepSeek export.
@@ -54,8 +59,8 @@ before any code is fetched. Use one of these instead — none of them touch
 
 1. **Prebuilt tarball, through a mirror.** In the app's *添加插件* dialog pick
    *其他方式* and paste a mirror URL of the release asset:
-   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.2.0/dsh-deepseek-exporter-0.2.0.tgz`
-   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.2.0/dsh-deepseek-exporter-0.2.0.tgz`
+   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.0/dsh-deepseek-exporter-0.3.0.tgz`
+   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.0/dsh-deepseek-exporter-0.3.0.tgz`
 
    Download the file first and install it from local storage if the dialog only
    accepts a path.
@@ -78,7 +83,10 @@ be updated in place.
    **Real chats only**, **Clear**, or check rows individually. Paging controls
    appear when there is more than one page.
 3. The **Settings** tab holds the output folder — preset button or a path under
-   `/sdcard` — and the one content filter.
+   `/sdcard` — and the two content ticks (**过滤调用工具**, **过滤子代理**).
+   Ticking **过滤子代理** takes those sessions out of the list; a hidden row is
+   also dropped from the selection, and unticking brings them back without
+   another read.
 4. Tap **Export selected**. The result card shows session/message counts, the
    absolute path of the written ZIP, and anything that was skipped and why.
 
@@ -87,7 +95,7 @@ its other exported artifacts.
 
 ### Web (DSH web client)
 
-1. Open the DSH web client; the **会话导出** entry is under the sidebar's **More** menu.
+1. Open the DSH web client, then **Settings** (设置) → **会话导出**.
 2. Check the sessions you want. The search box narrows the list without
    touching the selection, so you can pick across several searches.
 3. Choose a delivery mode:
@@ -238,13 +246,16 @@ DeepSeek 网页版或其它应用。
 
 - **dsh-go 手机原生面板**：两个分页 ——「选择会话」勾选、「导出设置」改位置，
   底部一键导出
-- **Harness 网页端**：侧栏「更多」菜单里的「会话导出」，带搜索框、可下载到浏览器
-  或存到手机；位置与过滤收在底部折叠的「导出设置」里
+- **Harness 网页端**：**设置**对话框里的「会话导出」一节，带搜索框、可下载到浏览器
+  或存到手机；位置与两个勾选收在底部折叠的「导出设置」里
 - **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话
 - **导出位置可选**：预设按钮（Download/DSH-Go）+ 手动输入，
   目录不存在时自动 `mkdir -p`
-- **内容过滤**：一个勾选框，默认不勾 —— 「不要工具调用」跳过 `TOOL_SEARCH` /
-  `TOOL_OPEN` 以及它们降级成的 `[tool] …` 文本。选择不记忆，每次打开都是全导出
+- **两个内容勾选，默认都不勾**：「过滤调用工具」跳过 `TOOL_SEARCH` / `TOOL_OPEN`
+  以及它们降级成的 `[tool] …` 文本；「过滤子代理」让子代理会话不出现在列表里
+  （被隐藏的行也会从已选里去掉，取消勾选立刻恢复）。两个都不记忆：
+  退出面板再回来要重新勾，导出的一定是眼前看到的内容
+- **刷新不卡**：按钮立刻返回，列表边读边出，只重读真正变过的日志
 - **路径安全**：只允许 `/sdcard/` 下、拒绝 `..`、拒绝符号链接逃逸
 - **一个坏会话不会毁掉整次导出**：日志读不出来的会话会被报告并跳过，
   导入器会拒收的会话也一样
@@ -263,7 +274,7 @@ dsh plugin --profile web add /root/.dsh/dsh-go/plugins/dsh-deepseek-exporter
 - 手机：打开 App 的「功能」页 → 「会话导出」→「选择会话」页勾选 →
   「导出设置」页可改目录 → 底部「导出选中」。默认写到
   `/sdcard/Download/DSH-Go`。
-- 网页端：侧栏「更多」→「会话导出」→ 勾选 → 「导出并下载」或「保存到手机」。
+- 网页端：打开**设置** → 「会话导出」→ 勾选 → 「导出并下载」或「保存到手机」。
   前者不写盘，后者写盘并返回路径。
 
 ### 输出结构
