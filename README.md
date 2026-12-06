@@ -18,8 +18,9 @@ matches what DeepSeek's importer expects.
 - **Web UI in the DSH web client** — its own section in the **Settings**
   dialog; search the list, download the ZIP in the browser or save it to the
   phone.
-- **"Real chats only"** — one tap to select only sessions a human started,
-  skipping subagent sessions.
+- **"Real chats only"** — one tap to select only sessions a human started that
+  actually have something in them: subagent sessions and empty shells are both
+  left out, and the button says how many rows it would tick.
 - **Configurable export folder** — one preset button (Download/DSH-Go)
   plus free-text entry; the folder is created with `mkdir -p` if missing.
 - **Two content ticks, both off by default** — **过滤调用工具** leaves tool calls
@@ -59,8 +60,8 @@ before any code is fetched. Use one of these instead — none of them touch
 
 1. **Prebuilt tarball, through a mirror.** In the app's *添加插件* dialog pick
    *其他方式* and paste a mirror URL of the release asset:
-   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.0/dsh-deepseek-exporter-0.3.0.tgz`
-   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.0/dsh-deepseek-exporter-0.3.0.tgz`
+   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.1/dsh-deepseek-exporter-0.3.1.tgz`
+   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.1/dsh-deepseek-exporter-0.3.1.tgz`
 
    Download the file first and install it from local storage if the dialog only
    accepts a path.
@@ -81,7 +82,9 @@ be updated in place.
 1. Open the **Features** page and pick **Session Export** (会话导出).
 2. The **Sessions** tab lists sessions with message counts. Use **Select page**,
    **Real chats only**, **Clear**, or check rows individually. Paging controls
-   appear when there is more than one page.
+   appear when there is more than one page. An empty session (no turn in the
+   log) is labelled **空会话** and is skipped by the export, so **Real chats
+   only** does not tick it either.
 3. The **Settings** tab holds the output folder — preset button or a path under
    `/sdcard` — and the two content ticks (**过滤调用工具**, **过滤子代理**).
    Ticking **过滤子代理** takes those sessions out of the list; a hidden row is
@@ -104,12 +107,16 @@ its other exported artifacts.
    - **Save to phone** — the ZIP is written to the configured folder on the
      host and the resulting path is shown.
 
-The output folder and the content filter live in the folded **导出设置** card at
-the bottom, so they do not push the session list off the screen.
+Only the session list scrolls. The title bar, the notices and the search box
+stay above it, the selection tools and the folded **导出设置** card stay below
+it, and the export buttons stay pinned to the bottom — so nothing but the rows
+ever moves.
 
-`"Real chats only"` filters on `header.origin !== 'subagent'`. If the host does
-not expose `origin` at all, the button degrades to selecting everything and says
-so, rather than pretending it filtered.
+`"Real chats only"` filters on `header.origin !== 'subagent'` and on
+`messages !== 0`. If the host does not expose `origin` at all, the button
+degrades to selecting everything and says so, rather than pretending it
+filtered. A row whose log has not been read yet (`messages === null`) is still
+selected: "not read" is not the same as "empty".
 
 ### HTTP routes
 
@@ -248,7 +255,10 @@ DeepSeek 网页版或其它应用。
   底部一键导出
 - **Harness 网页端**：**设置**对话框里的「会话导出」一节，带搜索框、可下载到浏览器
   或存到手机；位置与两个勾选收在底部折叠的「导出设置」里
-- **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话
+- **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话，
+  同时跳过空会话（`messages === 0`，导出时本来就会被丢掉），按钮上直接写出会勾几个
+- **网页端只有列表能滑**：标题栏、提示、搜索框固定在上，选择工具与「导出设置」
+  固定在下，导出按钮吸底 —— 上下滚列表时别的都不动
 - **导出位置可选**：预设按钮（Download/DSH-Go）+ 手动输入，
   目录不存在时自动 `mkdir -p`
 - **两个内容勾选，默认都不勾**：「过滤调用工具」跳过 `TOOL_SEARCH` / `TOOL_OPEN`

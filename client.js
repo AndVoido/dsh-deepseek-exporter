@@ -56,6 +56,15 @@ window.__ModuleLoader__.load({
       return row.title ? row.title : `未命名 ${String(row.id).slice(-8)}`
     }
 
+    /**
+     * A session the exporter would drop: `planConversation` found no turn in it,
+     * so the archive would carry no message for it. `messages === null` means
+     * "not read yet", which is not the same thing and must stay selectable.
+     */
+    function isEmptyRow(row) {
+      return row.messages === 0
+    }
+
     function rowMeta(row) {
       const parts = []
       // Subagent sessions are noise for a DeepSeek export; say so on the row.
@@ -84,11 +93,19 @@ window.__ModuleLoader__.load({
 .dse{height:100%;min-height:360px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
 .dse *{box-sizing:border-box}
 .dse-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
-.dse-title{font-weight:600;font-size:14px}
-.dse-count{color:var(--dsw-alias-label-tertiary);font-size:12px}
+.dse-title{font-weight:600;font-size:14px;white-space:nowrap;flex:none}
+.dse-count{color:var(--dsw-alias-label-tertiary);font-size:12px;min-width:0}
 .dse-sp{flex:1}
-.dse-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px}
+/* Only the session list scrolls. Everything above it (notices, search) and
+   everything below it (selection bar, settings) stays put, so the export
+   buttons and the ticks never drift off the screen. Both fixed bands cap their
+   own height and scroll internally, so a long warning list or an opened
+   settings card cannot squeeze the list out of existence. */
+.dse-top{flex:none;max-height:34%;overflow:auto;padding:12px 16px 0}
+.dse-listwrap{flex:1 1 auto;min-height:96px;overflow:auto;padding:8px 16px}
+.dse-bottom{flex:none;max-height:52%;overflow:auto;padding:10px 16px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dse-foot{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
+.dse-foot .dse-count{white-space:nowrap}
 .dse-btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .dse-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .dse-btn:disabled{opacity:.45;cursor:default}
@@ -323,7 +340,9 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * Select every real conversation and drop the subagent ones.
+       * Select every real conversation and drop the subagent ones — and the
+       * empty shells too, since the exporter skips a session with no turn in it
+       * and would only report it afterwards.
        *
        * The Host has to say which is which. `/api/sessions` carries `origin` for
        * each row (null for a conversation a person started, 'subagent' for one a
@@ -347,14 +366,18 @@ window.__ModuleLoader__.load({
         const next = []
         for (const row of list) {
           if (row.origin === 'subagent') continue
+          if (isEmptyRow(row)) continue
           if (next.length >= MAX_SELECTED) break
           next.push(row.id)
         }
         setSelected(next)
       }
 
-      const realCount = rows.filter((row) => row.origin !== 'subagent').length
-      const subagentCount = rows.length - realCount
+      const realRows = rows.filter((row) => row.origin !== 'subagent')
+      const subagentCount = rows.length - realRows.length
+      // What the button counts: the rows it would actually tick.
+      const realCount = realRows.filter((row) => !isEmptyRow(row)).length
+      const emptyCount = realRows.length - realCount
       const hasOrigin = rows.some((row) => row.origin !== undefined)
 
       async function exportWith({ download }) {
@@ -456,7 +479,10 @@ window.__ModuleLoader__.load({
           }, h(RefreshIcon)),
         ]),
 
-        h('div', { className: 'dse-body', key: 'body' }, [
+        // Fixed band above the list: notices and the search box. Nothing here
+        // scrolls with the rows, so a search typed at the bottom of a long list
+        // does not slide away.
+        h('div', { className: 'dse-top', key: 'top' }, [
           error ? h('div', { key: 'err', className: 'dse-note bad' }, error) : null,
 
           result && result.kind === 'download'
@@ -489,7 +515,10 @@ window.__ModuleLoader__.load({
                 onChange: (event) => { setQuery(event.target.value); setPage(0) },
               })
             : null,
+        ]),
 
+        // The only scrolling part: the rows themselves.
+        h('div', { className: 'dse-listwrap', key: 'listwrap' }, [
           !loaded && loading
             ? h('div', { key: 'loading', className: 'dse-empty' }, '正在读取会话…')
             : null,
@@ -517,23 +546,26 @@ window.__ModuleLoader__.load({
             h('span', { key: 'main', className: 'dse-row-main' }, [
               h('div', { key: 't', className: 'dse-row-title' }, [
                 row.origin === 'subagent' ? h('span', { key: 'tag', className: 'dse-tag' }, '子代理') : null,
+                isEmptyRow(row) ? h('span', { key: 'etag', className: 'dse-tag' }, '空会话') : null,
                 rowTitle(row),
               ]),
               h('div', { key: 'm', className: 'dse-row-meta' }, rowMeta(row)),
             ]),
           ]))),
+        ]),
 
+        // Fixed band below the list: the selection tools and the settings card.
+        h('div', { className: 'dse-bottom', key: 'bottom' }, [
           listed.length > 0
-            ? h('div', { key: 'bar', className: 'dse-bar' }, [
+            ? h('div', { key: 'bar', className: 'dse-bar', style: { margin: 0 } }, [
                 h('button', {
                   key: 'page', type: 'button', className: 'dse-btn ghost', disabled: busy,
                   onClick: togglePage,
                 }, allOnPage ? '取消本页' : '选中本页'),
                 h('button', {
                   key: 'real', type: 'button', className: 'dse-btn ghost', disabled: busy || listed.length === 0,
-                  title: subagentCount > 0
-                    ? `只选由人发起的对话，跳过 ${subagentCount} 个子代理会话`
-                    : '只选由人发起的对话，跳过子代理会话',
+                  title: `只选由人发起、且有内容的对话，跳过 ${subagentCount} 个子代理会话`
+                    + `${emptyCount > 0 ? `和 ${emptyCount} 个空会话` : '和空会话'}`,
                   onClick: () => { selectRealChats() },
                 }, hasOrigin ? `只选真实对话（${realCount}）` : '只选真实对话'),
                 h('button', {
