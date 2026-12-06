@@ -25,6 +25,8 @@ window.__ModuleLoader__.load({
     const MENU_LABEL = '会话导出'
     const PAGE_SIZE = 8
     const MAX_SELECTED = 64
+    /** How many logs「只选真实对话」may ask the Host to read in one go. */
+    const READ_LIMIT = 96
 
     // ---------------------------------------------------------------- helpers
 
@@ -90,21 +92,24 @@ window.__ModuleLoader__.load({
     // ----------------------------------------------------------------- styles
 
     const CSS = `
-.dse{height:100%;min-height:360px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
+/* The panel is a column that never grows past the dialog: min-height:0 on
+   every band is what keeps the bottom bar on screen when a settings card opens
+   or a long warning list appears. Without it the flex items refuse to shrink,
+   the column overflows, and the export buttons end up outside the visible box. */
+.dse{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55;overflow:hidden}
 .dse *{box-sizing:border-box}
-.dse-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
+.dse-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
 .dse-title{font-weight:600;font-size:14px;white-space:nowrap;flex:none}
-.dse-count{color:var(--dsw-alias-label-tertiary);font-size:12px;min-width:0}
+.dse-count{color:var(--dsw-alias-label-tertiary);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dse-sp{flex:1}
 /* Only the session list scrolls. Everything above it (notices, search) and
-   everything below it (selection bar, settings) stays put, so the export
-   buttons and the ticks never drift off the screen. Both fixed bands cap their
-   own height and scroll internally, so a long warning list or an opened
-   settings card cannot squeeze the list out of existence. */
-.dse-top{flex:none;max-height:34%;overflow:auto;padding:12px 16px 0}
-.dse-listwrap{flex:1 1 auto;min-height:96px;overflow:auto;padding:8px 16px}
-.dse-bottom{flex:none;max-height:52%;overflow:auto;padding:10px 16px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
-.dse-foot{flex:none;display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
+   everything below it (selection bar, settings) stays put. Both bands may
+   shrink and cap their own height, so they scroll internally instead of
+   pushing the list — or the action bar — out of the dialog. */
+.dse-top{flex:0 1 auto;min-height:0;max-height:38%;overflow:auto;padding:10px 14px 0}
+.dse-listwrap{flex:1 1 0;min-height:0;overflow:auto;padding:6px 14px}
+.dse-bottom{flex:0 1 auto;min-height:0;max-height:56%;overflow:auto;padding:8px 14px 10px;border-top:1px solid var(--dsw-alias-border-l1)}
+.dse-foot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
 .dse-foot .dse-count{white-space:nowrap}
 .dse-btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .dse-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
@@ -113,10 +118,10 @@ window.__ModuleLoader__.load({
 .dse-btn.primary:hover:not(:disabled){filter:brightness(1.08)}
 .dse-btn.ghost{border-color:transparent;color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary))}
 .dse-btn.icon{width:30px;padding:0;justify-content:center}
-.dse-search{width:100%;height:32px;padding:0 10px;margin:0 0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
+.dse-search{width:100%;height:30px;padding:0 10px;margin:0 0 8px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit}
 .dse-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
 .dse-list{display:flex;flex-direction:column;gap:2px}
-.dse-row{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer}
+.dse-row{display:flex;align-items:flex-start;gap:9px;padding:8px 9px;border-radius:9px;border:1px solid transparent;cursor:pointer}
 .dse-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dse-row.on{background:var(--dsw-alias-interactive-bg-active);border-color:var(--dsw-alias-border-l2)}
 .dse-row input{margin:3px 0 0;flex:none;accent-color:var(--dsw-alias-brand-primary)}
@@ -124,22 +129,27 @@ window.__ModuleLoader__.load({
 .dse-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dse-row-meta{color:var(--dsw-alias-label-tertiary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dse-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;border:1px solid var(--dsw-alias-border-l2);font-size:10.5px;line-height:16px;color:var(--dsw-alias-label-tertiary);vertical-align:1px}
-.dse-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 0}
-.dse-empty{color:var(--dsw-alias-label-tertiary);padding:22px 2px;text-align:center}
-.dse-note{padding:9px 11px;border-radius:9px;font-size:12.5px;margin:0 0 10px;border:1px solid var(--dsw-alias-border-l2)}
+.dse-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+/* The selection tools sit in the fixed bottom band, so they are drawn a size
+   smaller than the export buttons: three of them plus paging have to fit one
+   line on a phone. */
+.dse-bar .dse-btn{height:26px;padding:0 8px;font-size:12px;border-radius:7px}
+.dse-bar .dse-btn.icon{width:26px;padding:0}
+.dse-empty{color:var(--dsw-alias-label-tertiary);padding:16px 2px;text-align:center;font-size:12.5px}
+.dse-note{padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.45;margin:0 0 8px;border:1px solid var(--dsw-alias-border-l2)}
 .dse-note.bad{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .dse-note.good{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
 .dse-note.warn{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary))}
 .dse-note ul{margin:6px 0 0;padding-left:18px}
 .dse-path{font-family:var(--dsw-font-mono,monospace);font-size:11.5px;word-break:break-all;opacity:.85}
-.dse-fold{margin:14px 0 0;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);overflow:hidden}
-.dse-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.dse-fold{margin:8px 0 0;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);overflow:hidden}
+.dse-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .dse-fold-h:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dse-fold-t{font-weight:600}
 .dse-fold-v{color:var(--dsw-alias-label-tertiary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dse-caret{transition:transform .15s ease;color:var(--dsw-alias-label-tertiary)}
 .dse-caret[data-open="1"]{transform:rotate(90deg)}
-.dse-fold-b{padding:2px 12px 12px;display:flex;flex-direction:column;gap:10px}
+.dse-fold-b{padding:2px 10px 10px;display:flex;flex-direction:column;gap:8px}
 .dse-field{display:flex;flex-direction:column;gap:6px}
 .dse-label{font-size:12px;color:var(--dsw-alias-label-tertiary)}
 .dse-input{width:100%;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-family:var(--dsw-font-mono,monospace);font-size:12px}
@@ -152,7 +162,9 @@ window.__ModuleLoader__.load({
 .dse-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .dse-chip.on{background:var(--dsw-alias-interactive-bg-active);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .dse-chip:disabled{opacity:.45;cursor:default}
-.dse-hint{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
+.dse-hint{color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:1.4}
+.dse-oneshot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.dse-oneshot b{color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-primary));font-weight:600}
 `
 
     // ------------------------------------------------------------------- icon
@@ -202,10 +214,14 @@ window.__ModuleLoader__.load({
       // both off every time, so the default is a full export of what is listed.
       const [filterTool, setFilterTool] = React.useState(false)
       const [filterSubagent, setFilterSubagent] = React.useState(false)
+      // A one-line report from 「只选真实对话」 (what it skipped), cleared as
+      // soon as the person does anything else.
+      const [pickNote, setPickNote] = React.useState(null)
 
       const load = React.useCallback(async (force) => {
         setLoading(true)
         setError(null)
+        setPickNote(null)
         try {
           const response = await fetch(`${API}/sessions${force ? '?refresh=1' : ''}`, {
             credentials: 'same-origin',
@@ -322,6 +338,7 @@ window.__ModuleLoader__.load({
 
       const toggle = (id) => {
         setResult(null)
+        setPickNote(null)
         setSelected((previous) => {
           if (previous.includes(id)) return previous.filter((value) => value !== id)
           if (previous.length >= MAX_SELECTED) return previous
@@ -331,6 +348,7 @@ window.__ModuleLoader__.load({
 
       const togglePage = () => {
         setResult(null)
+        setPickNote(null)
         setSelected((previous) => {
           if (allOnPage) return previous.filter((id) => !pageIds.includes(id))
           const next = [...previous]
@@ -352,6 +370,7 @@ window.__ModuleLoader__.load({
        */
       async function selectRealChats() {
         setResult(null)
+        setPickNote(null)
         let list = rows
         if (list.length > 0 && !list.some((row) => row.origin !== undefined)) {
           // This Host half does not report `origin`; one forced listing may.
@@ -361,23 +380,70 @@ window.__ModuleLoader__.load({
             setError('这个 Host 没有返回 origin，无法区分真实对话与子代理会话，已改为全选。')
           }
         }
+
+        // An empty shell and a real conversation look the same until the log is
+        // read, and the listing pass reads only what it can afford. Ask the Host
+        // for just the rows this list has not read yet — never the whole store —
+        // and merge the counts back in before deciding.
+        const unknown = list.filter((row) => row.origin !== 'subagent' && (row.messages === null || row.messages === undefined))
+        const batch = unknown.slice(0, READ_LIMIT)
+        if (batch.length > 0) {
+          try {
+            const response = await fetch(`${API}/read`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ ids: batch.map((row) => row.id) }),
+            })
+            if (response.ok) {
+              const body = await response.json()
+              const read = Array.isArray(body.sessions) ? body.sessions : []
+              const byId = new Map(read.filter((row) => row?.id).map((row) => [row.id, row]))
+              if (byId.size > 0) {
+                list = list.map((row) => {
+                  const fresh = byId.get(row.id)
+                  if (fresh === undefined || fresh.messages === null || fresh.messages === undefined) return row
+                  return {
+                    ...row,
+                    title: fresh.title ?? row.title,
+                    messages: fresh.messages,
+                    events: fresh.events,
+                    updatedAt: fresh.updatedAt ?? row.updatedAt,
+                  }
+                })
+                setRows(list)
+              }
+            }
+          } catch { /* an older Host half: fall back to what is already known */ }
+        }
+
         // With no origin at all nothing matches 'subagent', so this is a plain
         // select-all — which is what the message above tells the person happened.
+        const realList = list.filter((row) => row.origin !== 'subagent')
         const next = []
-        for (const row of list) {
-          if (row.origin === 'subagent') continue
+        for (const row of realList) {
           if (isEmptyRow(row)) continue
           if (next.length >= MAX_SELECTED) break
           next.push(row.id)
         }
         setSelected(next)
+
+        const emptySkipped = realList.filter((row) => isEmptyRow(row)).length
+        const stillUnknown = realList.filter((row) => row.messages === null || row.messages === undefined).length
+        if (emptySkipped > 0 || stillUnknown > 0) {
+          const parts = []
+          if (emptySkipped > 0) parts.push(`跳过 ${emptySkipped} 个空会话`)
+          if (stillUnknown > 0) parts.push(`${stillUnknown} 个没读到消息数，暂时没勾`)
+          setPickNote(`${next.length === 0 ? '没有可选的' : `已选 ${next.length} 个`}：${parts.join('，')}`)
+        }
       }
 
       const realRows = rows.filter((row) => row.origin !== 'subagent')
       const subagentCount = rows.length - realRows.length
-      // What the button counts: the rows it would actually tick.
-      const realCount = realRows.filter((row) => !isEmptyRow(row)).length
-      const emptyCount = realRows.length - realCount
+      const emptyCount = realRows.filter((row) => isEmptyRow(row)).length
+      // Rows whose log has not been read: the button cannot tell whether they
+      // are empty, so it reads them first.
+      const unknownRealCount = realRows.filter((row) => row.messages === null || row.messages === undefined).length
       const hasOrigin = rows.some((row) => row.origin !== undefined)
 
       async function exportWith({ download }) {
@@ -465,15 +531,16 @@ window.__ModuleLoader__.load({
 
         h('div', { className: 'dse-head', key: 'head' }, [
           h('span', { className: 'dse-title', key: 'title' }, '会话导出'),
+          // One line, short. The subagent tally lives in the settings card that
+          // already explains the tick; repeating it here pushed the title to two
+          // lines on a phone.
           h('span', { className: 'dse-count', key: 'count' },
-            `${listed.length} 个会话${subagentCount > 0
-              ? (filterSubagent ? `（已隐藏 ${subagentCount} 个子代理）` : `（${subagentCount} 个子代理）`)
-              : ''} · 已选 ${selected.length}`),
+            `${listed.length} 个会话 · 已选 ${selected.length}${unread > 0 ? ` · ${unread} 未读` : ''}`),
           h('span', { className: 'dse-sp', key: 'sp' }),
           h('button', {
             key: 'refresh', type: 'button', className: 'dse-btn icon ghost',
             disabled: loading || busy,
-            title: loading ? '正在读取…' : '重新读取会话列表与标题',
+            title: loading ? '正在读取…' : (unread > 0 ? `重新读取列表，补齐 ${unread} 个未读会话的消息数` : '重新读取会话列表与标题'),
             'aria-label': '刷新列表',
             onClick: () => { load(true) },
           }, h(RefreshIcon)),
@@ -503,6 +570,11 @@ window.__ModuleLoader__.load({
                 h('div', { key: 'h' }, '这次导出有几点要说明：'),
                 h('ul', { key: 'l' }, resultWarnings.map((text, index) => h('li', { key: index }, text))),
               ])
+            : null,
+
+          // What 「只选真实对话」 just did, on one line, above the search box.
+          pickNote
+            ? h('div', { key: 'picknote', className: 'dse-hint', style: { margin: '0 0 8px' } }, pickNote)
             : null,
 
           listed.length > 0
@@ -564,14 +636,15 @@ window.__ModuleLoader__.load({
                 }, allOnPage ? '取消本页' : '选中本页'),
                 h('button', {
                   key: 'real', type: 'button', className: 'dse-btn ghost', disabled: busy || listed.length === 0,
-                  title: `只选由人发起、且有内容的对话，跳过 ${subagentCount} 个子代理会话`
-                    + `${emptyCount > 0 ? `和 ${emptyCount} 个空会话` : '和空会话'}`,
+                  title: `只选由人发起的、有内容的对话：跳过 ${subagentCount} 个子代理会话`
+                    + `${emptyCount > 0 ? `和 ${emptyCount} 个空会话` : ''}`
+                    + `${unknownRealCount > 0 ? `；${unknownRealCount} 个还没读到消息数，会先读一遍再决定` : ''}`,
                   onClick: () => { selectRealChats() },
-                }, hasOrigin ? `只选真实对话（${realCount}）` : '只选真实对话'),
+                }, hasOrigin ? '只选真实对话' : '只选真实对话'),
                 h('button', {
                   key: 'clear', type: 'button', className: 'dse-btn ghost', disabled: busy || selected.length === 0,
-                  onClick: () => { setSelected([]); setResult(null) },
-                }, '清空选择'),
+                  onClick: () => { setSelected([]); setResult(null); setPickNote(null) },
+                }, '清空'),
                 h('span', { key: 'sp', className: 'dse-sp' }),
                 pages > 1 ? h('button', {
                   key: 'prev', type: 'button', className: 'dse-btn icon ghost', disabled: busy || current === 0,
@@ -587,10 +660,8 @@ window.__ModuleLoader__.load({
               ])
             : null,
 
-          unread > 0
-            ? h('div', { key: 'unread', className: 'dse-hint', style: { marginTop: '10px' } },
-                `还有 ${unread} 个会话没读到标题，点右上角的刷新补齐。`)
-            : null,
+          // The unread tally is in the header already; a second sentence here
+          // cost a whole line of the fixed band.
 
           // Settings live in one folded card: they are set once and forgotten,
           // and leaving them open pushed the session list off the screen.
@@ -670,7 +741,7 @@ window.__ModuleLoader__.load({
                         key: 'box', type: 'checkbox',
                         checked: filterSubagent,
                         disabled: busy,
-                        onChange: () => { setFilterSubagent((on) => !on) },
+                        onChange: () => { setFilterSubagent((on) => !on); setPickNote(null) },
                       }),
                       h('span', { key: 'txt' }, '过滤子代理'),
                     ]),

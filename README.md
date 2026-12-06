@@ -20,7 +20,8 @@ matches what DeepSeek's importer expects.
   phone.
 - **"Real chats only"** — one tap to select only sessions a human started that
   actually have something in them: subagent sessions and empty shells are both
-  left out, and the button says how many rows it would tick.
+  left out. A row with no message count yet is read on the spot before it is
+  judged, so the tap does not need a second try.
 - **Configurable export folder** — one preset button (Download/DSH-Go)
   plus free-text entry; the folder is created with `mkdir -p` if missing.
 - **Two content ticks, both off by default** — **过滤调用工具** leaves tool calls
@@ -60,8 +61,8 @@ before any code is fetched. Use one of these instead — none of them touch
 
 1. **Prebuilt tarball, through a mirror.** In the app's *添加插件* dialog pick
    *其他方式* and paste a mirror URL of the release asset:
-   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.1/dsh-deepseek-exporter-0.3.1.tgz`
-   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.1/dsh-deepseek-exporter-0.3.1.tgz`
+   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.2/dsh-deepseek-exporter-0.3.2.tgz`
+   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.2/dsh-deepseek-exporter-0.3.2.tgz`
 
    Download the file first and install it from local storage if the dialog only
    accepts a path.
@@ -113,10 +114,14 @@ it, and the export buttons stay pinned to the bottom — so nothing but the rows
 ever moves.
 
 `"Real chats only"` filters on `header.origin !== 'subagent'` and on
-`messages !== 0`. If the host does not expose `origin` at all, the button
-degrades to selecting everything and says so, rather than pretending it
-filtered. A row whose log has not been read yet (`messages === null`) is still
-selected: "not read" is not the same as "empty".
+`messages !== 0`. A row whose log has not been read yet (`messages === null`)
+is read before the decision: the panel asks the Host for just those ids
+(`POST /api/read`) and ticks what turns out to have content. A row the Host
+still cannot read stays unticked — it is not known to be empty, but it is not
+known to be exportable either, and the panel says how many it left out.
+
+The button carries no count on purpose: before the read, that number is not
+known, and a number that changes after the tap reads as a broken button.
 
 ### HTTP routes
 
@@ -125,7 +130,8 @@ service is unavailable they answer `503` instead of letting the request through.
 
 | Route | Purpose |
 | --- | --- |
-| `GET /deepseek-export/api/sessions` | List sessions (id, title, message count, timestamps, origin). `?refresh=1` re-reads titles — and reads every session, not just the newest 80. The answer also carries `unread`, how many rows still have no title. |
+| `GET /deepseek-export/api/sessions` | List sessions (id, title, message count, timestamps, origin). The first pass reads up to 80 logs, real conversations first, then subagent ones; `?refresh=1` reads every session that is still unread or whose size changed. The answer also carries `unread`, how many rows still have no message count. |
+| `POST /deepseek-export/api/read` | `{"ids": [...]}`, 1–96 ids. Reads those logs now and answers `{sessions: [{id, title, messages, events, updatedAt}]}`. `messages: 0` means the log holds no turn; `null` means it could not be read. This is what the web panel calls before 「只选真实对话」. |
 | `POST /deepseek-export/api/export` | `{"sessionIds": [...], "filters"?: {"tool"?: bool}}`, 1–64 ids. Without flags: write to disk and return JSON. With `?download=1` or `Accept: application/zip`: stream the ZIP, write nothing. `filters` is optional and defaults to `false` (export everything); a non-boolean field is refused with `400 invalid-filters`. |
 | `GET /deepseek-export/api/prefs` | Read the remembered output folder. |
 
@@ -255,8 +261,9 @@ DeepSeek 网页版或其它应用。
   底部一键导出
 - **Harness 网页端**：**设置**对话框里的「会话导出」一节，带搜索框、可下载到浏览器
   或存到手机；位置与两个勾选收在底部折叠的「导出设置」里
-- **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话，
-  同时跳过空会话（`messages === 0`，导出时本来就会被丢掉），按钮上直接写出会勾几个
+- **「只选真实对话」**：靠 `header.origin !== 'subagent'` 一键跳过子代理会话；
+  空会话（`messages === 0`，导出时本来就会被丢掉）也跳过 —— 还没读到消息数的行，
+  按钮会先请 Host 读一遍这几行（`POST /api/read`）再决定，没有时不会硬编一个数字
 - **网页端只有列表能滑**：标题栏、提示、搜索框固定在上，选择工具与「导出设置」
   固定在下，导出按钮吸底 —— 上下滚列表时别的都不动
 - **导出位置可选**：预设按钮（Download/DSH-Go）+ 手动输入，
