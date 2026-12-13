@@ -210,8 +210,8 @@ window.__ModuleLoader__.load({
       const [outDirNote, setOutDirNote] = React.useState(null)
       const [savingDir, setSavingDir] = React.useState(false)
       const [settingsOpen, setSettingsOpen] = React.useState(false)
-      // What to leave out. Component state, never stored: the panel opens with
-      // both off every time, so the default is a full export of what is listed.
+      // What to leave out. Remembered by the Host through `/api/prefs`, so a
+      // reload shows the same filtering the last export used.
       const [filterTool, setFilterTool] = React.useState(false)
       const [filterSubagent, setFilterSubagent] = React.useState(false)
       // A one-line report from 「只选真实对话」 (what it skipped), cleared as
@@ -267,10 +267,31 @@ window.__ModuleLoader__.load({
             if (typeof body.defaultOutDir === 'string') setOutDirDefault(body.defaultOutDir)
             if (Array.isArray(body.presets)) setPresets(body.presets.filter((p) => p && typeof p.value === 'string'))
             if (Number.isInteger(body.maxLength)) setOutDirMax(body.maxLength)
+            // The ticks are remembered by the Host, so a reload keeps them.
+            if (body.filters && typeof body.filters === 'object') {
+              setFilterTool(body.filters.tool === true)
+              setFilterSubagent(body.filters.subagent === true)
+            }
           } catch { /* an older Host half: no folder control */ }
         })()
         return () => { live = false }
       }, [])
+
+      /**
+       * Remember the two content ticks on the Host. The screen is updated first
+       * and the write is fire-and-forget: a tick is a view preference, and losing
+       * it to a failed request must not block the list.
+       */
+      function saveFilters(next) {
+        setFilterTool(next.tool)
+        setFilterSubagent(next.subagent)
+        fetch(`${API}/prefs`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ filters: { tool: next.tool, subagent: next.subagent } }),
+        }).catch(() => { /* an older Host half: the tick still applies to this visit */ })
+      }
 
       /**
        * Remember a folder on the Host. The Host owns the rule (only /sdcard
@@ -728,7 +749,7 @@ window.__ModuleLoader__.load({
                         key: 'box', type: 'checkbox',
                         checked: filterTool,
                         disabled: busy,
-                        onChange: () => { setFilterTool((on) => !on) },
+                        onChange: () => { saveFilters({ tool: !filterTool, subagent: filterSubagent }) },
                       }),
                       h('span', { key: 'txt' }, '过滤调用工具'),
                     ]),
@@ -741,7 +762,7 @@ window.__ModuleLoader__.load({
                         key: 'box', type: 'checkbox',
                         checked: filterSubagent,
                         disabled: busy,
-                        onChange: () => { setFilterSubagent((on) => !on); setPickNote(null) },
+                        onChange: () => { saveFilters({ tool: filterTool, subagent: !filterSubagent }); setPickNote(null) },
                       }),
                       h('span', { key: 'txt' }, '过滤子代理'),
                     ]),
@@ -760,16 +781,17 @@ window.__ModuleLoader__.load({
             selected.length === 0 ? '先勾选要导出的会话' : `已选 ${selected.length} 个会话`),
           h('span', { key: 'sp', className: 'dse-sp' }),
           h('button', {
-            key: 'disk', type: 'button', className: 'dse-btn',
+            key: 'dl', type: 'button', className: 'dse-btn',
             disabled: busy || selected.length === 0,
-            title: `写到手机 ${outDir || outDirDefault || 'Download/DSH-Go'}，和原生面板同一个位置`,
+            title: '通过浏览器下载。大会话包会让手机同时握住整个文件，容易在导出后闪退',
+            onClick: () => { exportWith({ download: true }) },
+          }, exporting === 'download' ? '正在打包…' : '下载到浏览器'),
+          h('button', {
+            key: 'disk', type: 'button', className: 'dse-btn primary',
+            disabled: busy || selected.length === 0,
+            title: `直接写到手机 ${outDir || outDirDefault || 'Download/DSH-Go'}，不经过浏览器，大会话包更稳`,
             onClick: () => { exportWith({ download: false }) },
           }, exporting === 'disk' ? '正在写入…' : '保存到手机'),
-          h('button', {
-            key: 'dl', type: 'button', className: 'dse-btn primary',
-            disabled: busy || selected.length === 0,
-            onClick: () => { exportWith({ download: true }) },
-          }, exporting === 'download' ? '正在打包…' : '导出并下载'),
         ]),
       ])
     }

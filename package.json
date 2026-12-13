@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepseek-exporter",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Export DSH sessions to DeepSeek's official v3 ZIP format for import into DeepSeek web or mobile app.",
   "license": "MIT",
   "type": "module",
@@ -76,6 +76,6 @@
   },
   "engines": {
     "node": ">=22.19",
-    "dsh": ">=0.2.1-rc.4 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.4 <0.4.0-0"
   }
 }

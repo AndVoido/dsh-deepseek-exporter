@@ -24,11 +24,15 @@ matches what DeepSeek's importer expects.
   judged, so the tap does not need a second try.
 - **Configurable export folder** — one preset button (Download/DSH-Go)
   plus free-text entry; the folder is created with `mkdir -p` if missing.
-- **Two content ticks, both off by default** — **过滤调用工具** leaves tool calls
-  out of the archive (the official `TOOL_SEARCH` / `TOOL_OPEN` fragments plus
-  the `[tool] …` text they degrade to), and **过滤子代理** keeps subagent
-  sessions out of the list. Neither is remembered: leaving the panel and coming
-  back asks for them again, so an export is always what is on screen.
+- **Two content ticks** — **过滤调用工具** leaves tool calls out of the archive
+  (the official `TOOL_SEARCH` / `TOOL_OPEN` fragments plus the `[tool] …` text
+  they degrade to), and **过滤子代理** keeps subagent sessions out of the list.
+  Both are remembered (they live in `deepseek-exporter-prefs.json` next to the
+  folder), so a reload or a restart shows the same filtering.
+- **No whole archive in memory** — the ZIP is streamed entry by entry to the
+  file, so a big export no longer holds every conversation and image at once.
+  On an 81 MB archive this cut the peak by about 60% (324 MB → 128 MB); a
+  browser download is written to a temporary file first and then streamed.
 - **A refresh that answers at once** — the panel never waits for the session
   store inside a button press; the list fills in while it reads, and only logs
   that actually changed are opened again.
@@ -61,8 +65,8 @@ before any code is fetched. Use one of these instead — none of them touch
 
 1. **Prebuilt tarball, through a mirror.** In the app's *添加插件* dialog pick
    *其他方式* and paste a mirror URL of the release asset:
-   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.2/dsh-deepseek-exporter-0.3.2.tgz`
-   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.3.2/dsh-deepseek-exporter-0.3.2.tgz`
+   - `https://gh-proxy.com/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.4.0/dsh-deepseek-exporter-0.4.0.tgz`
+   - `https://ghfast.top/https://github.com/AndVoido/dsh-deepseek-exporter/releases/download/v0.4.0/dsh-deepseek-exporter-0.4.0.tgz`
 
    Download the file first and install it from local storage if the dialog only
    accepts a path.
@@ -132,8 +136,9 @@ service is unavailable they answer `503` instead of letting the request through.
 | --- | --- |
 | `GET /deepseek-export/api/sessions` | List sessions (id, title, message count, timestamps, origin). The first pass reads up to 80 logs, real conversations first, then subagent ones; `?refresh=1` reads every session that is still unread or whose size changed. The answer also carries `unread`, how many rows still have no message count. |
 | `POST /deepseek-export/api/read` | `{"ids": [...]}`, 1–96 ids. Reads those logs now and answers `{sessions: [{id, title, messages, events, updatedAt}]}`. `messages: 0` means the log holds no turn; `null` means it could not be read. This is what the web panel calls before 「只选真实对话」. |
-| `POST /deepseek-export/api/export` | `{"sessionIds": [...], "filters"?: {"tool"?: bool}}`, 1–64 ids. Without flags: write to disk and return JSON. With `?download=1` or `Accept: application/zip`: stream the ZIP, write nothing. `filters` is optional and defaults to `false` (export everything); a non-boolean field is refused with `400 invalid-filters`. |
-| `GET /deepseek-export/api/prefs` | Read the remembered output folder. |
+| `POST /deepseek-export/api/export` | `{"sessionIds": [...], "filters"?: {"tool"?: bool, "subagent"?: bool}}`, 1–64 ids. Without flags: stream the ZIP to disk and return JSON with the path. With `?download=1` or `Accept: application/zip`: build it in a temporary file, then stream that file — nothing is left behind. A non-boolean filter field is refused with `400 invalid-filters`. |
+| `GET /deepseek-export/api/prefs` | Read the remembered output folder and the two content ticks. |
+| `POST /deepseek-export/api/prefs` | `{"outDir"?: string, "filters"?: {"tool"?: bool, "subagent"?: bool}}` — either field or both. The web panel uses it to remember the ticks. |
 
 ## Output format
 
@@ -238,7 +243,9 @@ export so the shared folder does not fill up.
 ## Requirements
 
 - Node.js >= 22.19
-- DSH >= 0.2.1-rc.4 < 0.3.0-0
+- DSH >= 0.2.1-rc.4 < 0.4.0-0 (0.3.0 is supported: the plugin only uses
+  `sessionPersistence`, `webServer.register` and the client's `settings.section`
+  slot, none of which 0.3.0 changed)
 - dsh-go app >= 1.0.4 for the native panel
 
 The plugin uses Node built-in modules only. It reads session logs through the
@@ -270,8 +277,11 @@ DeepSeek 网页版或其它应用。
   目录不存在时自动 `mkdir -p`
 - **两个内容勾选，默认都不勾**：「过滤调用工具」跳过 `TOOL_SEARCH` / `TOOL_OPEN`
   以及它们降级成的 `[tool] …` 文本；「过滤子代理」让子代理会话不出现在列表里
-  （被隐藏的行也会从已选里去掉，取消勾选立刻恢复）。两个都不记忆：
-  退出面板再回来要重新勾，导出的一定是眼前看到的内容
+  （被隐藏的行也会从已选里去掉，取消勾选立刻恢复）。两个勾选都会记住
+  （和导出位置一起写在 `deepseek-exporter-prefs.json`），刷新页面、重启引擎后
+  仍是上次的选择
+- **不在内存里攒整包**：ZIP 逐条目流式写盘，大会话导出不再把所有对话和图片同时
+  握在内存里（81 MB 的包实测峰值下降约 60%）；网页端下载也先写临时文件再流式发送
 - **刷新不卡**：按钮立刻返回，列表边读边出，只重读真正变过的日志
 - **路径安全**：只允许 `/sdcard/` 下、拒绝 `..`、拒绝符号链接逃逸
 - **一个坏会话不会毁掉整次导出**：日志读不出来的会话会被报告并跳过，
@@ -291,8 +301,9 @@ dsh plugin --profile web add /root/.dsh/dsh-go/plugins/dsh-deepseek-exporter
 - 手机：打开 App 的「功能」页 → 「会话导出」→「选择会话」页勾选 →
   「导出设置」页可改目录 → 底部「导出选中」。默认写到
   `/sdcard/Download/DSH-Go`。
-- 网页端：打开**设置** → 「会话导出」→ 勾选 → 「导出并下载」或「保存到手机」。
-  前者不写盘，后者写盘并返回路径。
+- 网页端：打开**设置** → 「会话导出」→ 勾选 → 「保存到手机」（主按钮，直接写盘并
+  返回路径）或「下载到浏览器」。大会话包建议用前者：下载要把整个文件经 WebView
+  过一遍，手机上更容易在导出后闪退。
 
 ### 输出结构
 
